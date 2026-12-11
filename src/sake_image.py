@@ -107,7 +107,7 @@ def _query_yahoo(
     client_id: str,
     sake_name: str = "",
     brewery: str = "",
-    timeout: float = 5.0,
+    timeout: float = 8.0,
 ) -> dict[str, Any] | None:
     params: dict[str, Any] = {
         "appid": client_id,
@@ -115,8 +115,9 @@ def _query_yahoo(
         "results": 10,
         "image_size": 600,
     }
+    headers = {"User-Agent": "ShizukuSakeSearch/0.1"}
     try:
-        resp = requests.get(YAHOO_ENDPOINT, params=params, timeout=timeout)
+        resp = requests.get(YAHOO_ENDPOINT, params=params, headers=headers, timeout=timeout)
         if resp.status_code != 200:
             return None
         hits = resp.json().get("hits") or []

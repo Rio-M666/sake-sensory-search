@@ -34,9 +34,9 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
 
   if (!activeHit) return null;
   const { sake, reason, image } = activeHit;
-  const rakutenFallbackUrl = `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(
-    `${sake.name} ${sake.brewery} 日本酒`,
-  )}/`;
+  const queryText = encodeURIComponent(`${sake.name} ${sake.brewery} 日本酒`);
+  const yahooFallbackUrl = `https://shopping.yahoo.co.jp/search?p=${queryText}`;
+  const rakutenFallbackUrl = `https://search.rakuten.co.jp/search/mall/${queryText}/`;
 
   return (
     <div className="page-shell">
@@ -152,18 +152,26 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
                   }}
                 />
                 <span className="bottle-vertical-name">{sake.name}</span>
-                <a
-                  href={rakutenFallbackUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bottle-shop-link is-subtle"
-                >
-                  <span>楽天市場でボトルを見る</span>
-                  <ExternalLink size={12} strokeWidth={1.6} />
-                </a>
-                <span className="bottle-setup-hint">
-                  .env に YAHOO_CLIENT_ID または RAKUTEN_APPLICATION_ID を設定すると実物写真を自動表示します
-                </span>
+                <div className="bottle-fallback-links">
+                  <a
+                    href={yahooFallbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bottle-shop-link is-subtle"
+                  >
+                    <span>Yahoo!ショッピングで見る</span>
+                    <ExternalLink size={12} strokeWidth={1.6} />
+                  </a>
+                  <a
+                    href={rakutenFallbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bottle-shop-link is-subtle"
+                  >
+                    <span>楽天市場で見る</span>
+                    <ExternalLink size={12} strokeWidth={1.6} />
+                  </a>
+                </div>
               </div>
             )}
           </div>

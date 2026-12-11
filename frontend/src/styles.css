@@ -756,6 +756,15 @@ button {
   max-height: 170px;
 }
 
+.bottle-fallback-links {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 .bottle-setup-hint {
   position: relative;
   z-index: 1;

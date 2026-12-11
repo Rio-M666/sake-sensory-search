@@ -92,12 +92,16 @@ def get_embedder_and_dataset():
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    settings = Settings()
     try:
         _, sakes, embeddings = get_embedder_and_dataset()
         return {
             "status": "ok",
             "sake_count": len(sakes),
             "embedding_dim": int(embeddings.shape[1]),
+            "embedding_provider": settings.EMBEDDING_PROVIDER,
+            "has_yahoo_client_id": bool(settings.YAHOO_CLIENT_ID),
+            "has_rakuten_app_id": bool(settings.RAKUTEN_APPLICATION_ID),
         }
     except Exception as exc:
         return {
