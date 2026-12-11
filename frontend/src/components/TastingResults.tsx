@@ -43,7 +43,7 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
       <header className="site-header">
         <button type="button" className="text-btn" onClick={onBackToCompose}>
           <ArrowLeft size={14} strokeWidth={1.6} />
-          <span>水盤にもどる</span>
+          <span>選びなおす</span>
         </button>
 
         <span className="brand-mark">SHIZUKU</span>
@@ -58,10 +58,9 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
         </button>
       </header>
 
-      {/* 選んだ感覚の静かな記録 */}
       {selectedSummary.length > 0 && (
         <div className="recipe-bar">
-          <span className="recipe-label">調合した感覚</span>
+          <span className="recipe-label">選んだ条件</span>
           <div className="recipe-tokens">
             {selectedSummary.map((text) => (
               <span key={text} className="recipe-token">
@@ -223,7 +222,7 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
           <h1 className="note-sake-name">{sake.name}</h1>
 
           <div className="note-reason-block" style={{ borderLeftColor: accent }}>
-            <div className="note-label">いまの気分に寄り添う理由</div>
+            <div className="note-label">おすすめの理由</div>
             <p className="note-reason-text">{reason}</p>
           </div>
 
@@ -231,7 +230,7 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
 
           <div className="note-two-col">
             <div>
-              <div className="note-label">似合うひととき</div>
+              <div className="note-label">合うシーン</div>
               <ul className="note-list">
                 {sake.scenes.map((scene) => (
                   <li key={scene}>{scene}</li>
@@ -240,7 +239,7 @@ export const TastingResults: React.FC<TastingResultsProps> = ({
             </div>
 
             <div>
-              <div className="note-label">たとえるなら</div>
+              <div className="note-label">イメージ</div>
               <ul className="note-list is-serif">
                 {sake.metaphors.map((m) => (
                   <li key={m}>{m}</li>

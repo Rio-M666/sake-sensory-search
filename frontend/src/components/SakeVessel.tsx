@@ -14,17 +14,6 @@ interface SakeVesselProps {
   loadingMessage?: string;
 }
 
-const KANJI_COUNTS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-
-function formatCount(n: number): string {
-  if (n <= 10) return KANJI_COUNTS[n];
-  return String(n);
-}
-
-/**
- * 白磁の盃（お猪口）を真上から見下ろしたインタラクティブ水盤。
- * 言葉を選ぶたびに一滴の和色が水面に落ち、波紋と淡い層が広がる。
- */
 export const SakeVessel: React.FC<SakeVesselProps> = ({
   selectedWords,
   hasFreeText,
@@ -45,7 +34,6 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
   return (
     <div className={`vessel-container ${isSearching ? 'is-searching' : ''}`}>
       <div className="vessel-stage">
-        {/* 外側の静かな方位線 */}
         <svg className="vessel-ornament" viewBox="0 0 360 360" aria-hidden="true">
           <circle
             cx="180"
@@ -64,7 +52,6 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
             stroke="rgba(27, 36, 50, 0.11)"
             strokeWidth="1"
           />
-          {/* 蛇の目（お猪口底の二重藍環）をモダンに極細化 */}
           <circle
             cx="180"
             cy="180"
@@ -85,9 +72,7 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
           />
         </svg>
 
-        {/* 盃の水面本体 */}
         <div className="vessel-surface">
-          {/* 溶け合う和色の水面レイヤー */}
           <div
             className={`vessel-liquid ${totalCount > 0 ? 'has-drops' : ''}`}
             style={{
@@ -98,7 +83,6 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
             }}
           />
 
-          {/* 選んだ瞬間に広がる波紋 */}
           {ripples.map((r) => (
             <span
               key={r.id}
@@ -107,27 +91,16 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
             />
           ))}
 
-          {/* ローディング時の静かな収束リング */}
           {isSearching && <span className="vessel-spinner-ring" />}
 
-          {/* 水面中央のタイポグラフィ */}
           <div className="vessel-center-copy">
             {isSearching ? (
               <p className="vessel-loading-copy">{loadingMessage}</p>
             ) : totalCount === 0 ? (
-              <>
-                <span className="vessel-empty-kanji">雫</span>
-                <p className="vessel-empty-hint">
-                  右の言葉から、
-                  <br />
-                  今の気分をひとしずく
-                </p>
-              </>
+              <span className="vessel-empty-kanji">雫</span>
             ) : (
               <>
-                <span className="vessel-count-label">
-                  {formatCount(totalCount)}つの感覚を調合中
-                </span>
+                <span className="vessel-count-label">{totalCount}件 選択中</span>
                 <div className="vessel-word-stack">
                   {selectedWords.slice(-3).map((w) => (
                     <span key={w.id} className="vessel-word-line">
@@ -141,7 +114,7 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
                   {hasFreeText && (
                     <span className="vessel-word-line is-free">
                       <span className="vessel-word-dot" style={{ background: '#C48E4D' }} />
-                      自由記述あり
+                      ひとこと入力済み
                     </span>
                   )}
                 </div>
@@ -149,17 +122,6 @@ export const SakeVessel: React.FC<SakeVesselProps> = ({
             )}
           </div>
         </div>
-      </div>
-
-      {/* 盃の下の静かなキャプション */}
-      <div className="vessel-footnote">
-        <span>蛇の目水盤</span>
-        <span className="footnote-sep" />
-        <span>
-          {totalCount === 0
-            ? '白磁のまま待機中'
-            : `${totalCount} 要素が水面に溶けています`}
-        </span>
       </div>
     </div>
   );

@@ -67,26 +67,10 @@ export const CATEGORY_SECTIONS: Array<{
   key: CategoryKey;
   num: string;
   title: string;
-  caption: string;
 }> = [
-  {
-    key: 'scene',
-    num: '01',
-    title: '気分・シーン',
-    caption: 'いまの空気や、どんな時間と過ごすか',
-  },
-  {
-    key: 'taste',
-    num: '02',
-    title: '味の方向性',
-    caption: '香りや旨みの輪郭',
-  },
-  {
-    key: 'texture',
-    num: '03',
-    title: '余韻・質感',
-    caption: '口あたりと、飲み終えたあとの静けさ',
-  },
+  { key: 'scene', num: '01', title: 'シーン・気分' },
+  { key: 'taste', num: '02', title: '味わい' },
+  { key: 'texture', num: '03', title: '余韻・質感' },
 ];
 
 export const WORD_OPTIONS: WordOption[] = [

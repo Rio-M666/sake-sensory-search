@@ -1064,18 +1064,101 @@ button {
   }
 }
 
+/* スマホ用ボトムバー（PCでは非表示） */
+.mobile-action-bar,
+.mobile-only-error {
+  display: none;
+}
+
 /* =========================================================
    Responsive
    ========================================================= */
 @media (max-width: 860px) {
+  .page-shell.has-mobile-bar {
+    padding-bottom: 6.5rem;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
   .compose-grid,
   .tasting-grid {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: 1.5rem;
+    padding-top: 1.25rem;
   }
 
   .vessel-column {
+    display: none;
     position: static;
+  }
+
+  .vessel-column.is-mobile-active {
+    display: flex;
+    padding: 0.75rem 0;
+  }
+
+  .vessel-stage {
+    width: 210px;
+    height: 210px;
+  }
+
+  .desktop-only-action {
+    display: none;
+  }
+
+  .compose-intro {
+    padding-bottom: 1.15rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .compose-heading {
+    font-size: 1.4rem;
+  }
+
+  .word-section {
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .tanzaku-btn {
+    padding: 0.56rem 0.9rem;
+    font-size: 0.84rem;
+  }
+
+  .mobile-only-error {
+    display: block;
+    margin-top: 0.9rem;
+  }
+
+  .mobile-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: 0.75rem 1.1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(249, 248, 245, 0.94);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .mobile-bar-status {
+    font-size: 0.78rem;
+    color: var(--sumi-sub);
+    white-space: nowrap;
+  }
+
+  .mobile-brew-btn {
+    width: auto;
+    min-width: 152px;
+    padding: 0.72rem 1.15rem;
+    font-size: 0.84rem;
   }
 
   .tasting-index {

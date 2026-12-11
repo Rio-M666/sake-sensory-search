@@ -10,15 +10,15 @@ import { RippleEvent, SakeVessel } from './components/SakeVessel';
 import { TastingResults } from './components/TastingResults';
 
 const LOADING_MESSAGES = [
-  '選んだ感覚を、理想の一杯へ言葉にしています',
-  '香りや余韻の輪郭を、静かに重ねています',
-  '72の蔵元から、響き合う三本を探しています',
+  '好みを整理しています…',
+  '72銘柄から探しています…',
+  'おすすめ理由をまとめています…',
 ];
 
 const FREE_TEXT_HINTS = [
   '雨の夜にちびちび飲みたい',
-  '焼き鳥の塩に合うすっきりした一杯',
-  '白ワインみたいに軽やかで華やか',
+  '焼き鳥の塩に合うやつ',
+  '白ワインみたいに軽やか',
 ];
 
 export const App: React.FC = () => {
@@ -41,7 +41,8 @@ export const App: React.FC = () => {
   );
 
   const hasFreeText = freeText.trim().length > 0;
-  const hasAnyInput = selectedWords.length > 0 || hasFreeText;
+  const totalSelected = selectedWords.length + (hasFreeText ? 1 : 0);
+  const hasAnyInput = totalSelected > 0;
 
   useEffect(() => {
     if (!isSearching) {
@@ -50,7 +51,7 @@ export const App: React.FC = () => {
     }
     const timer = window.setInterval(() => {
       setLoadingStep((prev) => (prev + 1) % LOADING_MESSAGES.length);
-    }, 2500);
+    }, 2200);
     return () => window.clearInterval(timer);
   }, [isSearching]);
 
@@ -114,7 +115,7 @@ export const App: React.FC = () => {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : '通信エラーが発生しました。バックエンドの起動を確認してください。',
+          : '通信エラーが発生しました。少し待ってから再度お試しください。',
       );
     } finally {
       setIsSearching(false);
@@ -136,28 +137,30 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="page-shell">
-      {/* ヘッダー */}
+    <div className="page-shell has-mobile-bar">
       <header className="site-header">
         <div className="brand-lockup">
           <span className="brand-mark">SHIZUKU</span>
-          <span className="brand-sub">感覚からひらく日本酒</span>
+          <span className="brand-sub">日本酒を、気分で探す</span>
         </div>
 
         <div className="header-right">
-          <span className="archive-count">収録 72 銘柄</span>
+          <span className="archive-count">72銘柄</span>
           {hasAnyInput && !isSearching && (
             <button type="button" className="text-btn" onClick={handleReset}>
               <RotateCcw size={13} strokeWidth={1.6} />
-              <span>選びなおす</span>
+              <span>リセット</span>
             </button>
           )}
         </div>
       </header>
 
-      {/* メイン2ペイン：左＝蛇の目水盤 / 右＝感覚の詞 */}
       <main className="compose-grid">
-        <section className="vessel-column" aria-label="感覚の調合水盤">
+        {/* デスクトップでは左に表示、スマホでは下の操作を邪魔しないよう非表示（検索中のみ表示） */}
+        <section
+          className={`vessel-column ${isSearching ? 'is-mobile-active' : ''}`}
+          aria-label="選択状況"
+        >
           <SakeVessel
             selectedWords={selectedWords}
             hasFreeText={hasFreeText}
@@ -166,20 +169,14 @@ export const App: React.FC = () => {
             loadingMessage={LOADING_MESSAGES[loadingStep]}
           />
 
-          <div className="vessel-action-wrap">
+          <div className="vessel-action-wrap desktop-only-action">
             <button
               type="button"
               className="brew-button"
               onClick={handleSearch}
               disabled={!hasAnyInput || isSearching}
             >
-              <span>
-                {isSearching
-                  ? '三銘柄を選んでいます…'
-                  : hasAnyInput
-                    ? 'この感覚に合う三銘柄をひらく'
-                    : '言葉を選ぶか、気分を書いてください'}
-              </span>
+              <span>{isSearching ? '探しています…' : '3銘柄を探す'}</span>
               {!isSearching && hasAnyInput && <ArrowRight size={15} strokeWidth={1.8} />}
             </button>
 
@@ -187,12 +184,12 @@ export const App: React.FC = () => {
           </div>
         </section>
 
-        <section className="words-column" aria-label="感覚の言葉を選ぶ">
+        {/* 選択パネル（スマホではファーストビューの最上部に表示） */}
+        <section className="words-column" aria-label="条件を選ぶ">
           <div className="compose-intro">
-            <h1 className="compose-heading">今の気分を、ひとしずくずつ。</h1>
+            <h1 className="compose-heading">今日、どんな一杯にする？</h1>
             <p className="compose-lead">
-              銘柄名や専門用語は不要です。しっくりくる言葉をいくつか選ぶだけで、
-              水盤に感覚が重なり、いまのあなたに寄り添う三本をご案内します。
+              当てはまるものをいくつか選ぶと、合いそうな日本酒を3本提案します。
             </p>
           </div>
 
@@ -203,7 +200,6 @@ export const App: React.FC = () => {
                 <div className="word-section-head">
                   <span className="section-num">{section.num}</span>
                   <h2 className="section-title">{section.title}</h2>
-                  <span className="section-caption">{section.caption}</span>
                 </div>
 
                 <div className="word-ledger">
@@ -231,12 +227,10 @@ export const App: React.FC = () => {
             );
           })}
 
-          {/* 04 自由記述 */}
           <div className="word-section is-last">
             <div className="word-section-head">
               <span className="section-num">04</span>
-              <h2 className="section-title">自由記述で添える</h2>
-              <span className="section-caption">ボタン未選択のままでも検索できます</span>
+              <h2 className="section-title">ひとこと（任意）</h2>
             </div>
 
             <textarea
@@ -247,8 +241,8 @@ export const App: React.FC = () => {
                 setFreeText(e.target.value);
               }}
               disabled={isSearching}
-              placeholder="例：雨の夜にちびちび飲みたい／焼き鳥の塩に合うやつ／白ワインのように軽やかで爽やかに"
-              rows={3}
+              placeholder="例：雨の夜にちびちび飲みたい、焼き鳥の塩に合うやつ"
+              rows={2}
             />
 
             <div className="hint-row">
@@ -268,8 +262,32 @@ export const App: React.FC = () => {
               ))}
             </div>
           </div>
+
+          {errorMsg && <p className="inline-error mobile-only-error">{errorMsg}</p>}
         </section>
       </main>
+
+      {/* スマホ用ボトム固定検索バー */}
+      <div className="mobile-action-bar">
+        <div className="mobile-bar-status">
+          {isSearching ? (
+            <span>{LOADING_MESSAGES[loadingStep]}</span>
+          ) : totalSelected > 0 ? (
+            <span>{totalSelected}件 選択中</span>
+          ) : (
+            <span>1つ以上選択</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="brew-button mobile-brew-btn"
+          onClick={handleSearch}
+          disabled={!hasAnyInput || isSearching}
+        >
+          <span>{isSearching ? '検索中…' : '3銘柄を探す'}</span>
+          {!isSearching && hasAnyInput && <ArrowRight size={15} strokeWidth={1.8} />}
+        </button>
+      </div>
     </div>
   );
 };
