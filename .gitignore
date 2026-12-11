@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.DS_Store
+data/*.json
+data/*.npy
+!data/sake_enriched.json
+!data/embeddings.npy
+frontend/node_modules/
+frontend/dist/
+.vercel/

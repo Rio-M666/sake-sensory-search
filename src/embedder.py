@@ -1,0 +1,90 @@
+from typing import TYPE_CHECKING
+
+import numpy as np
+from openai import APIError, OpenAI
+import requests
+
+from .config import Settings
+from .search import l2_normalize
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
+
+HF_INFERENCE_BASE = "https://router.huggingface.co/hf-inference/models"
+
+
+class Embedder:
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or Settings()
+        self.settings.validate_embedding()
+        self._local_model: SentenceTransformer | None = None
+        self._client = None
+        if self.settings.EMBEDDING_PROVIDER == "openai":
+            self._client = OpenAI(
+                base_url=self.settings.EMBEDDING_BASE_URL, api_key=self.settings.EMBEDDING_API_KEY,
+            )
+
+    def _embed_huggingface(self, texts: list[str], prefix: str) -> np.ndarray:
+        model_id = self.settings.LOCAL_EMBEDDING_MODEL
+        if "e5" in model_id.lower():
+            texts = [prefix + text for text in texts]
+        url = f"{HF_INFERENCE_BASE}/{model_id}/pipeline/feature-extraction"
+        headers = {"Authorization": f"Bearer {self.settings.HF_TOKEN}"}
+        try:
+            resp = requests.post(
+                url,
+                headers=headers,
+                json={"inputs": texts, "options": {"wait_for_model": True}},
+                timeout=30,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as exc:
+            raise RuntimeError(
+                "Hugging Face Embedding API の呼び出しに失敗しました。HF_TOKEN とモデル設定を確認してください。"
+            ) from exc
+        arr = np.asarray(data, dtype=np.float32)
+        if arr.ndim == 3:
+            # token-level output fallback: mean pooling
+            arr = arr.mean(axis=1)
+        elif arr.ndim == 1 and len(texts) == 1:
+            arr = arr[np.newaxis, :]
+        return arr
+
+    def _embed(self, texts: list[str], prefix: str) -> np.ndarray:
+        if not texts:
+            return np.empty((0, 0), dtype=np.float32)
+        provider = self.settings.EMBEDDING_PROVIDER
+        if provider == "local":
+            if self._local_model is None:
+                from sentence_transformers import SentenceTransformer
+
+                self._local_model = SentenceTransformer(self.settings.LOCAL_EMBEDDING_MODEL)
+            if "e5" in self.settings.LOCAL_EMBEDDING_MODEL.lower():
+                texts = [prefix + text for text in texts]
+            vectors = self._local_model.encode(texts, convert_to_numpy=True)
+        elif provider == "huggingface":
+            vectors = self._embed_huggingface(texts, prefix)
+        else:
+            rows = []
+            for start in range(0, len(texts), 64):
+                batch = texts[start:start + 64]
+                try:
+                    response = self._client.embeddings.create(model=self.settings.EMBEDDING_MODEL, input=batch)
+                except APIError as exc:
+                    raise RuntimeError("Embedding API の呼び出しに失敗しました。接続先と設定を確認してください。") from exc
+                items = sorted(response.data, key=lambda item: item.index)
+                if [item.index for item in items] != list(range(len(batch))):
+                    raise ValueError("Embedding API が入力に対応するベクトルを返しませんでした。")
+                rows.extend(item.embedding for item in items)
+            vectors = np.asarray(rows, dtype=np.float32)
+        normalized = l2_normalize(vectors)
+        if normalized.ndim != 2 or len(normalized) != len(texts) or not np.all(normalized.any(axis=1)):
+            raise ValueError("Embedding の行数が一致しないか、空のベクトルが含まれています。")
+        return normalized
+
+    def embed_documents(self, texts: list[str]) -> np.ndarray:
+        return self._embed(texts, "passage: ")
+
+    def embed_query(self, text: str) -> np.ndarray:
+        return self._embed([text], "query: ")[0]

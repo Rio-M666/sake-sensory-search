@@ -1,0 +1,1079 @@
+:root {
+  --hakuji: #f9f8f5;
+  --surface: #ffffff;
+  --surface-soft: #f3f1eb;
+  --sumi: #1b2432;
+  --sumi-sub: #545d6b;
+  --sumi-muted: #8a919c;
+  --hairline: rgba(27, 36, 50, 0.1);
+  --hairline-soft: rgba(27, 36, 50, 0.06);
+  --font-sans: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background-color: var(--hakuji);
+  color: var(--sumi);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* =========================================================
+   全体シェル & ヘッダー
+   ========================================================= */
+.page-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4vw, 3rem) 3.5rem;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem 0 1.25rem;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+}
+
+.brand-mark {
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: var(--sumi);
+}
+
+.brand-sub {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  color: var(--sumi-muted);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.archive-count {
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  color: var(--sumi-muted);
+}
+
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--sumi-sub);
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.text-btn:hover {
+  color: var(--sumi);
+  border-color: var(--hairline);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* =========================================================
+   調合ワークスペース（2ペイン：左＝蛇の目水盤 / 右＝詞）
+   ========================================================= */
+.compose-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4.75rem);
+  padding-top: clamp(1.8rem, 3.6vw, 3rem);
+  align-items: start;
+}
+
+.vessel-column {
+  position: sticky;
+  top: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+/* 蛇の目水盤 */
+.vessel-container {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.vessel-stage {
+  position: relative;
+  width: min(340px, 84vw);
+  height: min(340px, 84vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vessel-ornament {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vessel-janome {
+  transition: stroke 0.8s ease;
+}
+
+.vessel-surface {
+  position: relative;
+  width: 78%;
+  height: 78%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f5f3ed 74%, #eae6dc 100%);
+  border: 1px solid rgba(27, 36, 50, 0.08);
+  box-shadow:
+    inset 0 8px 22px rgba(27, 36, 50, 0.045),
+    0 18px 46px rgba(27, 36, 50, 0.055);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vessel-liquid {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  filter: blur(22px);
+  opacity: 0.72;
+  transition: background 1.1s ease, opacity 0.8s ease;
+  animation: liquidBreath 10s ease-in-out infinite alternate;
+}
+
+.vessel-liquid.has-drops {
+  opacity: 0.92;
+}
+
+@keyframes liquidBreath {
+  0% { transform: scale(0.96) rotate(0deg); }
+  100% { transform: scale(1.06) rotate(14deg); }
+}
+
+/* ぽたりと広がる波紋 */
+.vessel-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  opacity: 0;
+  pointer-events: none;
+  animation: rippleExpand 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes rippleExpand {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(10.5);
+    opacity: 0;
+  }
+}
+
+.vessel-spinner-ring {
+  position: absolute;
+  width: 66%;
+  height: 66%;
+  border-radius: 50%;
+  border: 1px solid rgba(27, 36, 50, 0.08);
+  border-top-color: var(--sumi);
+  animation: spin 1.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.vessel-center-copy {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.vessel-empty-kanji {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  font-weight: 400;
+  color: rgba(27, 36, 50, 0.24);
+  line-height: 1;
+}
+
+.vessel-empty-hint {
+  font-family: var(--font-serif);
+  font-size: 0.82rem;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+  color: var(--sumi-muted);
+  margin: 0;
+}
+
+.vessel-count-label {
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  color: var(--sumi-sub);
+}
+
+.vessel-word-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.vessel-word-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  letter-spacing: 0.05em;
+  color: var(--sumi);
+  animation: fadeSlideUp 0.28s ease;
+}
+
+.vessel-word-line.is-free {
+  font-size: 0.8rem;
+  color: var(--sumi-sub);
+}
+
+.vessel-word-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vessel-loading-copy {
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+  color: var(--sumi);
+  max-width: 180px;
+  margin: 0;
+}
+
+.vessel-footnote {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--sumi-muted);
+}
+
+.footnote-sep {
+  width: 18px;
+  height: 1px;
+  background: var(--hairline);
+}
+
+/* 検索ボタン */
+.vessel-action-wrap {
+  width: 100%;
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.brew-button {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.92rem 1.35rem;
+  border-radius: 6px;
+  border: 1px solid var(--sumi);
+  background: var(--sumi);
+  color: #fbfaf7;
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  transition: background 0.2s ease, transform 0.16s ease, opacity 0.2s ease;
+}
+
+.brew-button:hover:not(:disabled) {
+  background: #111722;
+  transform: translateY(-1px);
+}
+
+.brew-button:disabled {
+  background: transparent;
+  border-color: var(--hairline);
+  color: var(--sumi-muted);
+  cursor: not-allowed;
+}
+
+.inline-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #a13a2c;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* =========================================================
+   右ペイン：感覚の詞（短冊ボタン）
+   ========================================================= */
+.words-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.compose-intro {
+  padding-bottom: 1.65rem;
+  border-bottom: 1px solid var(--hairline-soft);
+  margin-bottom: 1.75rem;
+}
+
+.compose-heading {
+  font-family: var(--font-serif);
+  font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.38;
+  margin: 0 0 0.65rem 0;
+  color: var(--sumi);
+}
+
+.compose-lead {
+  font-size: 0.88rem;
+  line-height: 1.85;
+  color: var(--sumi-sub);
+  margin: 0;
+}
+
+.word-section {
+  padding-bottom: 1.6rem;
+  margin-bottom: 1.6rem;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.word-section.is-last {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.word-section-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.section-num {
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--sumi-muted);
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  margin: 0;
+  color: var(--sumi);
+}
+
+.section-caption {
+  font-size: 0.76rem;
+  color: var(--sumi-muted);
+}
+
+.word-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+/* 短冊ボタン（活版×和紙のシャープな造形） */
+.tanzaku-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem 1.05rem;
+  border-radius: 6px;
+  border: 1px solid rgba(27, 36, 50, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--sumi);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.tanzaku-btn:hover:not(:disabled) {
+  border-color: rgba(27, 36, 50, 0.42);
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.tanzaku-btn.is-selected {
+  background: var(--sumi);
+  border-color: var(--sumi);
+  color: #faf9f6;
+}
+
+.tanzaku-drop {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.tanzaku-btn.is-selected .tanzaku-drop {
+  transform: scale(1.2);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+}
+
+/* 自由記述 */
+.note-textarea {
+  width: 100%;
+  padding: 0.9rem 1.05rem;
+  border-radius: 6px;
+  border: 1px solid rgba(27, 36, 50, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--sumi);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.note-textarea:focus {
+  border-color: var(--sumi);
+  background: #ffffff;
+}
+
+.note-textarea::placeholder {
+  color: var(--sumi-muted);
+}
+
+.hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.hint-chip {
+  background: transparent;
+  border: 1px dashed rgba(27, 36, 50, 0.18);
+  color: var(--sumi-sub);
+  font-size: 0.74rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 4px;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.hint-chip:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--sumi);
+  color: var(--sumi);
+  background: rgba(255, 255, 255, 0.75);
+}
+
+/* =========================================================
+   結果画面（テイスティング・ノート）
+   ========================================================= */
+.recipe-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.recipe-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--sumi-muted);
+}
+
+.recipe-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.recipe-token {
+  font-size: 0.76rem;
+  color: var(--sumi-sub);
+  padding: 0.2rem 0.62rem;
+  border-radius: 4px;
+  background: var(--surface-soft);
+}
+
+/* 3銘柄インデックス切替 */
+.tasting-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: clamp(1.8rem, 4vw, 3rem);
+}
+
+.index-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.05rem 1rem;
+  background: transparent;
+  border: none;
+  text-align: left;
+  color: var(--sumi-muted);
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.index-item:hover {
+  color: var(--sumi-sub);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.index-item.is-active {
+  color: var(--sumi);
+}
+
+.index-kanji {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.index-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.index-name {
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.index-area {
+  font-size: 0.72rem;
+  opacity: 0.78;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.index-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  transition: background 0.25s ease;
+}
+
+/* 結果2ペイン */
+.tasting-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: start;
+  animation: fadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tasting-vessel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+/* 本物の日本酒ボトル写真ギャラリー枠 */
+.bottle-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bottle-photo-frame {
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--hairline-soft);
+  box-shadow: 0 14px 36px rgba(27, 36, 50, 0.045);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  overflow: hidden;
+}
+
+.bottle-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.bottle-caption-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bottle-shop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--sumi);
+  text-decoration: none;
+  padding: 0.32rem 0.7rem;
+  border-radius: 4px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.85);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.bottle-shop-link:hover {
+  border-color: var(--sumi);
+  background: #ffffff;
+}
+
+.bottle-shop-link.is-subtle {
+  position: relative;
+  z-index: 1;
+  font-size: 0.75rem;
+}
+
+.rakuten-credit {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: var(--sumi-muted);
+}
+
+.bottle-placeholder {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f2ec 100%);
+  border: 1px solid var(--hairline-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  padding: 1.5rem 1.2rem;
+  overflow: hidden;
+  text-align: center;
+}
+
+.bottle-placeholder-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bottle-vertical-name {
+  position: relative;
+  z-index: 1;
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  letter-spacing: 0.22em;
+  color: var(--sumi);
+  opacity: 0.86;
+  max-height: 170px;
+}
+
+.bottle-setup-hint {
+  position: relative;
+  z-index: 1;
+  font-size: 0.67rem;
+  line-height: 1.55;
+  color: var(--sumi-muted);
+  max-width: 220px;
+}
+
+.result-vessel-frame {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f4f2ec 76%, #eae6dc 100%);
+  border: 1px solid var(--hairline-soft);
+  box-shadow: inset 0 6px 18px rgba(27, 36, 50, 0.04), 0 14px 36px rgba(27, 36, 50, 0.045);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  overflow: hidden;
+}
+
+.result-vessel-frame.is-compact {
+  max-width: 240px;
+  margin: 0 auto;
+  padding: 0.85rem;
+}
+
+.result-vessel-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.radar-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.radar-svg {
+  width: 100%;
+  max-width: 245px;
+  height: auto;
+  overflow: visible;
+}
+
+.radar-label {
+  font-size: 11px;
+  fill: var(--sumi-muted);
+  letter-spacing: 0.04em;
+}
+
+.radar-label.is-top {
+  fill: var(--sumi);
+  font-weight: 500;
+}
+
+.result-mood-section {
+  padding-top: 0.2rem;
+}
+
+.result-mood-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.result-mood-chip {
+  font-size: 0.78rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 4px;
+  border: 1px solid var(--hairline);
+  background: #ffffff;
+  color: var(--sumi);
+}
+
+.result-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem 0.55rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--hairline-soft);
+}
+
+.result-tag {
+  font-size: 0.73rem;
+  color: var(--sumi-muted);
+}
+
+/* 右側テイスティングノート */
+.note-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.note-rank-seal {
+  font-family: var(--font-serif);
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 4px;
+  border: 1px solid;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.note-origin {
+  font-size: 0.85rem;
+  color: var(--sumi-sub);
+  letter-spacing: 0.05em;
+}
+
+.note-sake-name {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.24;
+  margin: 0 0 1.4rem 0;
+  color: var(--sumi);
+}
+
+.note-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--sumi-muted);
+  margin-bottom: 0.5rem;
+}
+
+.note-reason-block {
+  border-left: 2px solid var(--sumi);
+  padding: 0.25rem 0 0.25rem 1.2rem;
+  margin-bottom: 1.65rem;
+}
+
+.note-reason-text {
+  font-size: 0.98rem;
+  line-height: 1.92;
+  color: var(--sumi);
+  margin: 0;
+  white-space: pre-line;
+}
+
+.note-summary-text {
+  font-size: 0.9rem;
+  line-height: 1.85;
+  color: var(--sumi-sub);
+  margin: 0 0 1.65rem 0;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.note-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6rem;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.note-list li {
+  font-size: 0.85rem;
+  line-height: 1.72;
+  color: var(--sumi-sub);
+  padding-left: 0.9rem;
+  position: relative;
+}
+
+.note-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(27, 36, 50, 0.28);
+}
+
+.note-list.is-serif li {
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  color: var(--sumi);
+}
+
+/* =========================================================
+   検索の裏側ドロワー
+   ========================================================= */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(27, 36, 50, 0.26);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawer-panel {
+  width: min(440px, 92vw);
+  height: 100%;
+  background: var(--hakuji);
+  padding: 1.75rem;
+  overflow-y: auto;
+  box-shadow: -12px 0 36px rgba(27, 36, 50, 0.12);
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 1.45rem;
+}
+
+.drawer-close {
+  background: transparent;
+  border: none;
+  color: var(--sumi-sub);
+  padding: 0.25rem;
+}
+
+.drawer-block {
+  margin-bottom: 1.6rem;
+}
+
+.drawer-hyde {
+  font-size: 0.88rem;
+  line-height: 1.85;
+  color: var(--sumi);
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: #ffffff;
+  border: 1px solid var(--hairline-soft);
+  border-radius: 6px;
+}
+
+.drawer-score-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.drawer-score-row {
+  display: grid;
+  grid-template-columns: 1.8rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: #ffffff;
+  border: 1px solid var(--hairline-soft);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.drawer-rank {
+  font-family: var(--font-serif);
+  color: var(--sumi-muted);
+}
+
+.drawer-sake small {
+  color: var(--sumi-muted);
+  font-size: 0.75rem;
+}
+
+.drawer-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   Responsive
+   ========================================================= */
+@media (max-width: 860px) {
+  .compose-grid,
+  .tasting-grid {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .vessel-column {
+    position: static;
+  }
+
+  .tasting-index {
+    grid-template-columns: 1fr;
+  }
+
+  .note-two-col {
+    grid-template-columns: 1fr;
+  }
+}
