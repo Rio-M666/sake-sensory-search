@@ -1,3 +1,6 @@
+from collections import Counter
+import math
+import re
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -11,6 +14,18 @@ if TYPE_CHECKING:
     from sentence_transformers import SentenceTransformer
 
 HF_INFERENCE_BASE = "https://router.huggingface.co/hf-inference/models"
+_PUNCT_RE = re.compile(r"[\s、。・「」『』（）\(\)：:\n]+")
+
+
+def _char_ngrams(text: str) -> list[str]:
+    clean = _PUNCT_RE.sub(" ", text).strip()
+    grams: list[str] = []
+    for n in (2, 3):
+        for i in range(max(0, len(clean) - n + 1)):
+            gram = clean[i : i + n]
+            if " " not in gram:
+                grams.append(gram)
+    return grams
 
 
 class Embedder:
@@ -19,10 +34,39 @@ class Embedder:
         self.settings.validate_embedding()
         self._local_model: SentenceTransformer | None = None
         self._client = None
+        self._tfidf_vocab: dict[str, int] = {}
+        self._tfidf_idf: np.ndarray | None = None
         if self.settings.EMBEDDING_PROVIDER == "openai":
             self._client = OpenAI(
                 base_url=self.settings.EMBEDDING_BASE_URL, api_key=self.settings.EMBEDDING_API_KEY,
             )
+
+    def fit_tfidf(self, texts: list[str]) -> np.ndarray:
+        """Fit character n-gram TF-IDF vocabulary on documents and return L2-normalized matrix."""
+        docs = [_char_ngrams(t) for t in texts]
+        df: Counter[str] = Counter()
+        for grams in docs:
+            df.update(set(grams))
+        self._tfidf_vocab = {gram: idx for idx, gram in enumerate(sorted(df))}
+        n_docs = len(docs)
+        self._tfidf_idf = np.array(
+            [math.log((n_docs + 1) / (df[g] + 1)) + 1.0 for g in self._tfidf_vocab],
+            dtype=np.float32,
+        )
+        return self._embed_tfidf(texts)
+
+    def _embed_tfidf(self, texts: list[str]) -> np.ndarray:
+        if not self._tfidf_vocab or self._tfidf_idf is None:
+            raise ValueError("TF-IDF Embedder が初期化されていません。fit_tfidf() を先に呼び出してください。")
+        dim = len(self._tfidf_vocab)
+        matrix = np.zeros((len(texts), dim), dtype=np.float32)
+        for row_idx, text in enumerate(texts):
+            tf = Counter(_char_ngrams(text))
+            for gram, count in tf.items():
+                col = self._tfidf_vocab.get(gram)
+                if col is not None:
+                    matrix[row_idx, col] = (1.0 + math.log(count)) * self._tfidf_idf[col]
+        return l2_normalize(matrix)
 
     def _embed_huggingface(self, texts: list[str], prefix: str) -> np.ndarray:
         model_id = self.settings.LOCAL_EMBEDDING_MODEL
@@ -54,7 +98,6 @@ class Embedder:
             ) from exc
         arr = np.asarray(data, dtype=np.float32)
         if arr.ndim == 3:
-            # token-level output fallback: mean pooling
             arr = arr.mean(axis=1)
         elif arr.ndim == 1 and len(texts) == 1:
             arr = arr[np.newaxis, :]
@@ -64,6 +107,8 @@ class Embedder:
         if not texts:
             return np.empty((0, 0), dtype=np.float32)
         provider = self.settings.EMBEDDING_PROVIDER
+        if provider == "tfidf":
+            return self._embed_tfidf(texts)
         if provider == "local":
             if self._local_model is None:
                 from sentence_transformers import SentenceTransformer

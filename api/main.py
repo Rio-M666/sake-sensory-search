@@ -71,22 +71,29 @@ class SearchResponse(BaseModel):
 
 
 @lru_cache(maxsize=1)
-def get_dataset():
-    settings = Settings()
-    return load_dataset(settings.ENRICHED_PATH, settings.EMBEDDINGS_PATH)
-
-
-@lru_cache(maxsize=1)
-def get_embedder() -> Embedder:
+def get_embedder_and_dataset():
     settings = Settings()
     settings.validate_embedding()
-    return Embedder(settings)
+    embedder = Embedder(settings)
+    if settings.EMBEDDING_PROVIDER == "tfidf":
+        import json
+
+        if not settings.ENRICHED_PATH.is_file():
+            raise FileNotFoundError(
+                f"{settings.ENRICHED_PATH} が見つかりません。scripts/1_enrich.py を実行してください。"
+            )
+        sakes = json.loads(settings.ENRICHED_PATH.read_text(encoding="utf-8"))
+        embeddings = embedder.fit_tfidf([str(s.get("embedding_text", "")) for s in sakes])
+        return embedder, sakes, embeddings
+
+    sakes, embeddings = load_dataset(settings.ENRICHED_PATH, settings.EMBEDDINGS_PATH)
+    return embedder, sakes, embeddings
 
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     try:
-        sakes, embeddings = get_dataset()
+        _, sakes, embeddings = get_embedder_and_dataset()
         return {
             "status": "ok",
             "sake_count": len(sakes),
@@ -117,9 +124,8 @@ def search(req: SearchRequest) -> SearchResponse:
     try:
         settings = Settings()
         settings.validate_llm()
-        sakes, embeddings = get_dataset()
+        embedder, sakes, embeddings = get_embedder_and_dataset()
         llm_client = LLMClient(settings)
-        embedder = get_embedder()
         result = run_sensory_search(
             query=query,
             sakes=sakes,
