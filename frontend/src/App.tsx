@@ -156,7 +156,7 @@ export const App: React.FC = () => {
       </header>
 
       <main className="compose-grid">
-        {/* デスクトップでは左に表示、スマホでは下の操作を邪魔しないよう非表示（検索中のみ表示） */}
+        {/* デスクトップでは左カラム、スマホでは最上部にコンパクト表示 */}
         <section
           className={`vessel-column ${isSearching ? 'is-mobile-active' : ''}`}
           aria-label="選択状況"
@@ -168,6 +168,13 @@ export const App: React.FC = () => {
             isSearching={isSearching}
             loadingMessage={LOADING_MESSAGES[loadingStep]}
           />
+
+          <div className="mobile-hero-copy">
+            <h1 className="compose-heading">今日、どんな一杯にする？</h1>
+            <p className="compose-lead">
+              当てはまるものを選ぶと、合いそうな日本酒を3本提案します。
+            </p>
+          </div>
 
           <div className="vessel-action-wrap desktop-only-action">
             <button
@@ -184,9 +191,9 @@ export const App: React.FC = () => {
           </div>
         </section>
 
-        {/* 選択パネル（スマホではファーストビューの最上部に表示） */}
+        {/* 選択パネル */}
         <section className="words-column" aria-label="条件を選ぶ">
-          <div className="compose-intro">
+          <div className="compose-intro desktop-only-intro">
             <h1 className="compose-heading">今日、どんな一杯にする？</h1>
             <p className="compose-lead">
               当てはまるものをいくつか選ぶと、合いそうな日本酒を3本提案します。
