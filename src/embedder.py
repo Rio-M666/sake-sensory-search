@@ -29,19 +29,28 @@ class Embedder:
         if "e5" in model_id.lower():
             texts = [prefix + text for text in texts]
         url = f"{HF_INFERENCE_BASE}/{model_id}/pipeline/feature-extraction"
-        headers = {"Authorization": f"Bearer {self.settings.HF_TOKEN}"}
+        headers = {
+            "Authorization": f"Bearer {self.settings.HF_TOKEN}",
+            "Content-Type": "application/json",
+        }
         try:
             resp = requests.post(
                 url,
                 headers=headers,
-                json={"inputs": texts, "options": {"wait_for_model": True}},
+                json={"inputs": texts},
                 timeout=30,
             )
-            resp.raise_for_status()
+            if not resp.ok:
+                detail = resp.text.strip()[:240]
+                raise RuntimeError(
+                    f"Hugging Face Embedding API エラー (HTTP {resp.status_code}): {detail}"
+                )
             data = resp.json()
+        except RuntimeError:
+            raise
         except Exception as exc:
             raise RuntimeError(
-                "Hugging Face Embedding API の呼び出しに失敗しました。HF_TOKEN とモデル設定を確認してください。"
+                f"Hugging Face Embedding API の呼び出しに失敗しました: {exc}"
             ) from exc
         arr = np.asarray(data, dtype=np.float32)
         if arr.ndim == 3:
