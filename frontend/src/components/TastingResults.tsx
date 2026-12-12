@@ -1,294 +1,252 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ExternalLink, Sparkles, X } from 'lucide-react';
-import { FLAVOR_AXES, FlavorChart, SearchResponse } from '../types';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink, Heart, Search, X } from 'lucide-react';
+import { FLAVOR_AXES } from '../types';
+import type { SakeItem, SearchResponse, SakeImage } from '../types';
+import { flavorOrder, normalize } from '../search';
 import { FlavorRadar } from './FlavorRadar';
 
-interface TastingResultsProps {
-  result: SearchResponse;
+interface Props {
+  sakes: SakeItem[];
+  favorites: number[];
+  favoritesOnly: boolean;
+  result: SearchResponse | null;
   selectedSummary: string[];
-  onBackToCompose: () => void;
+  onFavorite: (id: number) => void;
 }
 
-const RANK_KANJI = ['壱', '弐', '参'];
-
-function dominantColor(chart: FlavorChart): string {
-  const sorted = [...FLAVOR_AXES].sort((a, b) => (chart[b.key] ?? 0) - (chart[a.key] ?? 0));
-  return sorted[0]?.color ?? '#4E6385';
+interface Entry {
+  sake: SakeItem;
+  image?: SakeImage | null;
+  reason?: string;
 }
 
-export const TastingResults: React.FC<TastingResultsProps> = ({
-  result,
-  selectedSummary,
-  onBackToCompose,
-}) => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [showBehind, setShowBehind] = useState(false);
-
-  const hits = result.hits;
-  const activeHit = hits[activeIndex] ?? hits[0];
-
-  const accent = useMemo(
-    () => (activeHit ? dominantColor(activeHit.sake.flavor_chart) : '#4E6385'),
-    [activeHit],
-  );
-
-  if (!activeHit) return null;
-  const { sake, reason, image } = activeHit;
-  const queryText = encodeURIComponent(`${sake.name} ${sake.brewery} 日本酒`);
-  const yahooFallbackUrl = `https://shopping.yahoo.co.jp/search?p=${queryText}`;
-  const rakutenFallbackUrl = `https://search.rakuten.co.jp/search/mall/${queryText}/`;
-
+function Bottle({ sake, image }: Entry) {
+  const [failed, setFailed] = useState(false);
+  const [axis] = flavorOrder(sake);
   return (
-    <div className="page-shell">
-      <header className="site-header">
-        <button type="button" className="text-btn" onClick={onBackToCompose}>
-          <ArrowLeft size={14} strokeWidth={1.6} />
-          <span>選びなおす</span>
-        </button>
-
-        <span className="brand-mark">SHIZUKU</span>
-
-        <button
-          type="button"
-          className="text-btn"
-          onClick={() => setShowBehind(true)}
-        >
-          <Sparkles size={14} strokeWidth={1.6} />
-          <span>検索の裏側</span>
-        </button>
-      </header>
-
-      {selectedSummary.length > 0 && (
-        <div className="recipe-bar">
-          <span className="recipe-label">選んだ条件</span>
-          <div className="recipe-tokens">
-            {selectedSummary.map((text) => (
-              <span key={text} className="recipe-token">
-                {text}
-              </span>
-            ))}
-          </div>
-        </div>
+    <span className="bottle" style={{ '--accent': axis.color } as CSSProperties} aria-hidden="true">
+      {image?.image_url && !failed ? (
+        <img src={image.image_url} onError={() => setFailed(true)} alt="" />
+      ) : (
+        <span className="bottle-art" style={{ backgroundPositionX: (1.6 + FLAVOR_AXES.indexOf(axis) * 19.36) + '%' }}>
+          <span style={{ fontSize: Math.min(16, 52 / sake.name.length) }}>{sake.name}</span>
+        </span>
       )}
+    </span>
+  );
+}
 
-      {/* 3銘柄セレクター（上部の静かなインデックス） */}
-      <nav className="tasting-index" aria-label="提案された三銘柄">
-        {hits.map((hit, idx) => {
-          const isActive = idx === activeIndex;
-          return (
-            <button
-              key={hit.sake.brand_id}
-              type="button"
-              className={`index-item ${isActive ? 'is-active' : ''}`}
-              onClick={() => setActiveIndex(idx)}
-            >
-              <span className="index-kanji">{RANK_KANJI[idx] ?? idx + 1}</span>
-              <span className="index-text">
-                <span className="index-name">{hit.sake.name}</span>
-                <span className="index-area">
-                  {hit.sake.brewery} · {hit.sake.area}
-                </span>
-              </span>
-              <span
-                className="index-bar"
-                style={{ background: isActive ? accent : 'transparent' }}
-              />
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* 選択中1銘柄のテイスティング・ノート */}
-      <main className="tasting-grid" key={sake.brand_id}>
-        {/* 左：本物の日本酒ボトル写真 ＋ 白磁盃のフレーバー6軸 */}
-        <aside className="tasting-vessel-col">
-          <div className="bottle-showcase">
-            {image?.image_url ? (
-              <>
-                <div className="bottle-photo-frame">
-                  <img
-                    src={image.image_url}
-                    alt={`${sake.name}（${sake.brewery}）`}
-                    className="bottle-photo"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="bottle-caption-row">
-                  <a
-                    href={image.item_url || rakutenFallbackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bottle-shop-link"
-                  >
-                    <span>
-                      {image.source === 'yahoo' ? 'Yahoo!ショッピングで見る' : '楽天市場で見る'}
-                      {typeof image.price === 'number'
-                        ? `（¥${image.price.toLocaleString()}〜）`
-                        : ''}
-                    </span>
-                    <ExternalLink size={13} strokeWidth={1.6} />
-                  </a>
-                  {image.source === 'yahoo' ? (
-                    <a
-                      href="https://developer.yahoo.co.jp/sitemap/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rakuten-credit"
-                    >
-                      Web Services by Yahoo! JAPAN
-                    </a>
-                  ) : (
-                    <span className="rakuten-credit">Supported by Rakuten Developers</span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="bottle-placeholder">
-                <div
-                  className="bottle-placeholder-tint"
-                  style={{
-                    background: `radial-gradient(circle at 50% 45%, ${accent}24 0%, transparent 72%)`,
-                  }}
-                />
-                <span className="bottle-vertical-name">{sake.name}</span>
-                <div className="bottle-fallback-links">
-                  <a
-                    href={yahooFallbackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bottle-shop-link is-subtle"
-                  >
-                    <span>Yahoo!ショッピングで見る</span>
-                    <ExternalLink size={12} strokeWidth={1.6} />
-                  </a>
-                  <a
-                    href={rakutenFallbackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bottle-shop-link is-subtle"
-                  >
-                    <span>楽天市場で見る</span>
-                    <ExternalLink size={12} strokeWidth={1.6} />
-                  </a>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="result-vessel-frame is-compact">
-            <div
-              className="result-vessel-glow"
-              style={{
-                background: `radial-gradient(circle at 50% 48%, ${accent}2E 0%, transparent 72%)`,
-              }}
-            />
-            <FlavorRadar chart={sake.flavor_chart} accentColor={accent} />
-          </div>
-
-          <div className="result-mood-section">
-            <div className="note-label">印象・気分</div>
-            <div className="result-mood-list">
-              {sake.mood_keywords.map((kw) => (
-                <span key={kw} className="result-mood-chip">
-                  {kw}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {sake.tags.length > 0 && (
-            <div className="result-tags-row">
-              {sake.tags.slice(0, 8).map((tag) => (
-                <span key={tag} className="result-tag">
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
-        </aside>
-
-        {/* 右：エディトリアル・テイスティングノート */}
-        <article className="tasting-note-col">
-          <div className="note-kicker">
-            <span className="note-rank-seal" style={{ borderColor: accent, color: accent }}>
-              {RANK_KANJI[activeIndex] ?? activeIndex + 1}
-            </span>
-            <span className="note-origin">
-              {sake.brewery}
-              {sake.area ? `　／　${sake.area}` : ''}
-            </span>
-          </div>
-
-          <h1 className="note-sake-name">{sake.name}</h1>
-
-          <div className="note-reason-block" style={{ borderLeftColor: accent }}>
-            <div className="note-label">おすすめの理由</div>
-            <p className="note-reason-text">{reason}</p>
-          </div>
-
-          <p className="note-summary-text">{sake.summary}</p>
-
-          <div className="note-two-col">
-            <div>
-              <div className="note-label">合うシーン</div>
-              <ul className="note-list">
-                {sake.scenes.map((scene) => (
-                  <li key={scene}>{scene}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <div className="note-label">イメージ</div>
-              <ul className="note-list is-serif">
-                {sake.metaphors.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </article>
-      </main>
-
-      {/* 検索の裏側（HyDE・類似度）ドロワー */}
-      {showBehind && (
-        <div className="drawer-backdrop" onClick={() => setShowBehind(false)}>
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-head">
-              <span>検索の裏側 — HyDE &amp; コサイン類似度</span>
-              <button
-                type="button"
-                className="drawer-close"
-                onClick={() => setShowBehind(false)}
-                aria-label="閉じる"
-              >
-                <X size={18} strokeWidth={1.6} />
-              </button>
-            </div>
-
-            <div className="drawer-block">
-              <div className="note-label">HyDE で生成した理想の日本酒プロフィール</div>
-              <p className="drawer-hyde">{result.ideal_profile}</p>
-            </div>
-
-            <div className="drawer-block">
-              <div className="note-label">上位3銘柄の類似度スコア</div>
-              <div className="drawer-score-list">
-                {hits.map((hit, idx) => (
-                  <div key={hit.sake.brand_id} className="drawer-score-row">
-                    <span className="drawer-rank">{RANK_KANJI[idx] ?? idx + 1}</span>
-                    <span className="drawer-sake">
-                      {hit.sake.name}
-                      <small>（{hit.sake.area}）</small>
-                    </span>
-                    <span className="drawer-num">{hit.score.toFixed(4)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+function ShopLinks({ sake, image }: Entry) {
+  const query = encodeURIComponent(`${sake.name} ${sake.brewery} 日本酒`);
+  const links = {
+    yahoo: `https://shopping.yahoo.co.jp/search?p=${query}`,
+    rakuten: `https://search.rakuten.co.jp/search/mall/${query}/`,
+  };
+  const shop = image?.source === 'yahoo' ? 'yahoo' : 'rakuten';
+  return (
+    <div className="shops">
+      {image ? (
+        <>
+          <a href={image.item_url || links[shop]} target="_blank" rel="noreferrer">
+            {shop === 'yahoo' ? 'Yahoo!ショッピング' : '楽天市場'}で見る
+            {typeof image.price === 'number' && `（参考 ¥${image.price.toLocaleString('ja-JP')}）`}
+            <ExternalLink />
+          </a>
+          {shop === 'yahoo'
+            ? <a className="credit" href="https://developer.yahoo.co.jp/sitemap/" target="_blank" rel="noreferrer">Web Services by Yahoo! JAPAN</a>
+            : <small>Supported by Rakuten Developers</small>}
+        </>
+      ) : (
+        <>
+          <a href={links.yahoo} target="_blank" rel="noreferrer">Yahoo!ショッピングで探す<ExternalLink /></a>
+          <a href={links.rakuten} target="_blank" rel="noreferrer">楽天市場で探す<ExternalLink /></a>
+        </>
       )}
     </div>
   );
-};
+}
+
+function Favorite({ sake, saved, toggle }: { sake: SakeItem; saved: boolean; toggle: () => void }) {
+  return (
+    <button className="heart" onClick={toggle} aria-pressed={saved}
+      aria-label={sake.name + (saved ? 'をお気に入りから外す' : 'をお気に入りに追加')}>
+      <Heart fill={saved ? 'currentColor' : 'none'} />
+    </button>
+  );
+}
+
+function SakeDetails({ entry, saved, toggle, close }: {
+  entry: Entry; saved: boolean; toggle: () => void; close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { sake, reason } = entry;
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog ref={ref} aria-labelledby="brand-title" onCancel={close}
+      onClick={event => { if (event.target === ref.current) close(); }}>
+      <div className="dialog-inner">
+        <div className="dialog-bar">
+          <span>銘柄詳細</span>
+          <Favorite sake={sake} saved={saved} toggle={toggle} />
+          <button className="close" onClick={close} aria-label="閉じる" autoFocus><X /></button>
+        </div>
+        <div className="detail-body">
+          <div className="detail-title">
+            <Bottle {...entry} />
+            <div>
+              <p className="origin">{sake.area}　／　{sake.brewery}</p>
+              <h2 id="brand-title">{sake.name}</h2>
+              <div className="keywords">{sake.mood_keywords.map(word => <span key={word}>{word}</span>)}</div>
+            </div>
+          </div>
+          {reason && <div className="reason"><h3>おすすめの理由</h3><p>{reason}</p></div>}
+          <div className="profile">
+            <div><h3>味わい</h3><p>{sake.summary}</p></div>
+            <FlavorRadar chart={sake.flavor_chart} />
+          </div>
+          <div className="tags">{sake.tags.slice(0, 8).map(tag => <span key={tag}>#{tag}</span>)}</div>
+          <h3>こんなひとときに</h3>
+          <ul>{sake.scenes.map(scene => <li key={scene}>{scene}</li>)}</ul>
+          <details>
+            <summary>香りや質感をたとえると<ChevronDown /></summary>
+            <ul>{sake.metaphors.map(line => <li key={line}>{line}</li>)}</ul>
+          </details>
+          <ShopLinks {...entry} />
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function Comparison({ result }: { result: SearchResponse }) {
+  return (
+    <section className="compare">
+      <h2>味わいを比べる</h2>
+      <table>
+        <thead><tr><th scope="col">特徴</th>{result.hits.map(({ sake }) =>
+          <th scope="col" key={sake.brand_id}>{sake.name}</th>)}</tr></thead>
+        <tbody>
+          {FLAVOR_AXES.map(axis => (
+            <tr key={axis.key}>
+              <th scope="row">{axis.label}</th>
+              {result.hits.map(({ sake }) => {
+                const value = Math.round(sake.flavor_chart[axis.key] * 100);
+                return (
+                  <td key={sake.brand_id}>
+                    <div><span><i style={{ width: value + '%', backgroundColor: axis.color }} /></span>{value}</div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>さけのわのフレーバー値を100倍して表示しています。数字が大きいほど、その特徴が強い銘柄です。</p>
+      <details>
+        <summary>検索の裏側<ChevronDown /></summary>
+        {result.local ? (
+          <p>選んだ条件とひとことを、銘柄ごとの味わい6項目、タグ、紹介文、食事や過ごし方の例と照らし合わせました。</p>
+        ) : (
+          <>
+            <h3>理想の日本酒プロフィール（HyDE）</h3>
+            <p>{result.ideal_profile}</p>
+            <h3>コサイン類似度</h3>
+            {result.hits.map(hit => <p key={hit.sake.brand_id}>{hit.sake.name}　{hit.score.toFixed(4)}</p>)}
+          </>
+        )}
+      </details>
+    </section>
+  );
+}
+
+export function TastingResults({ sakes, result, favoritesOnly, selectedSummary, favorites, onFavorite }: Props) {
+  const [active, setActive] = useState<Entry | null>(null);
+  const [filter, setFilter] = useState('');
+  const [flavor, setFlavor] = useState('');
+  const [area, setArea] = useState('');
+  const pool = favoritesOnly ? sakes.filter(s => favorites.includes(s.brand_id)) : sakes;
+  const terms = normalize(filter).split(/\s+/);
+  const entries: Entry[] = result?.hits ?? pool.filter(sake => {
+    if (area && sake.area !== area) return false;
+    if (flavor && flavorOrder(sake)[0].key !== flavor) return false;
+    const text = normalize([sake.name, sake.brewery, sake.area, ...sake.tags, ...sake.mood_keywords].join(' '));
+    return terms.every(term => text.includes(term));
+  }).map(sake => ({ sake }));
+  const title = favoritesOnly ? 'お気に入り' : '銘柄一覧';
+
+  return (
+    <div className="wrap library">
+      {result ? (
+        <>
+          <a href="#search" className="quiet"><ArrowLeft />条件を変える</a>
+          <h1>今夜のおすすめ {entries.length}本</h1>
+          <div className="keywords">{selectedSummary.map((text, i) => <span key={i}>{text}</span>)}</div>
+          {result.local && <p className="local-notice">AIを使わず、収録した銘柄データから選びました。</p>}
+        </>
+      ) : (
+        <>
+          <h1>{title}<small aria-live="polite">{entries.length}銘柄</small></h1>
+          {favoritesOnly && <p>このブラウザでハートを付けた銘柄です。</p>}
+          {pool.length > 0 && (
+            <div className="filters">
+              <label>
+                <Search />
+                <input type="search" placeholder="銘柄、蔵元、タグで検索" aria-label="銘柄、蔵元、タグで検索"
+                  value={filter} onChange={event => setFilter(event.target.value)} />
+              </label>
+              <select aria-label="産地" value={area} onChange={event => setArea(event.target.value)}>
+                <option value="">すべての産地</option>
+                {[...new Set(pool.map(s => s.area))].map(a => <option key={a}>{a}</option>)}
+              </select>
+              <select aria-label="一番強い味わい" value={flavor} onChange={event => setFlavor(event.target.value)}>
+                <option value="">すべての味わい</option>
+                {FLAVOR_AXES.map(axis => <option key={axis.key} value={axis.key}>{axis.label}</option>)}
+              </select>
+            </div>
+          )}
+        </>
+      )}
+      <div className={result ? 'cards results' : 'cards'}>
+        {entries.map((entry, i) => {
+          const { sake, reason } = entry;
+          return (
+            <article key={sake.brand_id} className="sake-card">
+              <button className="open-sake" onClick={() => setActive(entry)}
+                aria-label={sake.name + 'の詳細を見る'} aria-haspopup="dialog">
+                <Bottle {...entry} />
+                <span className="card-body">
+                  <span className="origin">{result && <b>0{i + 1}</b>}{sake.area}</span>
+                  <span className="sake-name">{sake.name}</span>
+                  <span className="origin">{sake.brewery}</span>
+                  <span className="flavors">{flavorOrder(sake).slice(0, 2).map(axis =>
+                    <span key={axis.key}><i style={{ background: axis.color }} />{axis.label}</span>)}</span>
+                </span>
+                {result && <span className="card-note">{reason}<span>詳しく見る<ArrowRight /></span></span>}
+              </button>
+              <Favorite sake={sake} saved={favorites.includes(sake.brand_id)} toggle={() => onFavorite(sake.brand_id)} />
+            </article>
+          );
+        })}
+      </div>
+      {!pool.length ? (
+        <div className="empty"><Heart /><p>気になる銘柄のハートを押して、ここに残せます。</p>
+          <a className="primary" href="#catalog">銘柄一覧を見る<ArrowRight /></a>
+        </div>
+      ) : !entries.length && (
+        <div className="empty">
+          <p>一致する銘柄がありません。</p>
+          <button className="quiet" onClick={() => { setFilter(''); setArea(''); setFlavor(''); }}>絞り込みを解除</button>
+        </div>
+      )}
+      {result && <Comparison result={result} />}
+      {active && <SakeDetails entry={active} saved={favorites.includes(active.sake.brand_id)}
+        toggle={() => onFavorite(active.sake.brand_id)} close={() => setActive(null)} />}
+    </div>
+  );
+}

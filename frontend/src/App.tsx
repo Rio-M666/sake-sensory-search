@@ -1,300 +1,223 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, RotateCcw } from 'lucide-react';
-import {
-  CATEGORY_SECTIONS,
-  SearchResponse,
-  WORD_OPTIONS,
-  WordOption,
-} from './types';
-import { RippleEvent, SakeVessel } from './components/SakeVessel';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { ArrowRight, BookOpen, Check, Heart, Search } from 'lucide-react';
+import { CATEGORY_SECTIONS, WORD_OPTIONS } from './types';
+import type { SakeItem, SearchResponse, WordOption } from './types';
+import { matchProfiles, searchApi } from './search';
+import { SakeVessel } from './components/SakeVessel';
 import { TastingResults } from './components/TastingResults';
 
-const LOADING_MESSAGES = [
-  '好みを整理しています…',
-  '72銘柄から探しています…',
-  'おすすめ理由をまとめています…',
+declare const __SAKES__: SakeItem[];
+const sakes = __SAKES__;
+const FAVORITES = 'shizuku:favorites:v1';
+const examples = ['白身魚の刺身に合う', '雨の夜にゆっくり', '白ワインのような酸味'];
+const pages = [
+  { key: 'search', icon: Search, label: '感覚で探す' },
+  { key: 'catalog', icon: BookOpen, label: '銘柄一覧' },
+  { key: 'favorites', icon: Heart, label: 'お気に入り' },
 ];
 
-const FREE_TEXT_HINTS = [
-  '雨の夜にちびちび飲みたい',
-  '焼き鳥の塩に合うやつ',
-  '白ワインみたいに軽やか',
-];
+function readFavorites(): number[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(FAVORITES) || '[]');
+    if (Array.isArray(ids)) return sakes.map(s => s.brand_id).filter(id => ids.includes(id));
+  } catch { /* Private browsing can disable localStorage. */ }
+  return [];
+}
 
-export const App: React.FC = () => {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+function pageFromHash() {
+  const hash = location.hash.slice(1);
+  return pages.some(page => page.key === hash) || hash === 'results' ? hash : 'search';
+}
+
+export function App() {
+  const [page, setPage] = useState(pageFromHash);
+  const [words, setWords] = useState<WordOption[]>([]);
   const [freeText, setFreeText] = useState('');
-  const [ripples, setRipples] = useState<RippleEvent[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [loadingStep, setLoadingStep] = useState(0);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState(readFavorites);
+  const [storageError, setStorageError] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
-
-  const rippleSeqRef = useRef(0);
-
-  const selectedWords = useMemo(
-    () =>
-      selectedIds
-        .map((id) => WORD_OPTIONS.find((w) => w.id === id))
-        .filter((w): w is WordOption => Boolean(w)),
-    [selectedIds],
-  );
-
-  const hasFreeText = freeText.trim().length > 0;
-  const totalSelected = selectedWords.length + (hasFreeText ? 1 : 0);
-  const hasAnyInput = totalSelected > 0;
+  const [error, setError] = useState('');
+  const [searching, setSearching] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const note = freeText.trim();
+  const view = page === 'results' && !result ? 'search' : page;
+  const activeTab = view === 'results' ? 'search' : view;
 
   useEffect(() => {
-    if (!isSearching) {
-      setLoadingStep(0);
+    const navigate = () => {
+      request.current?.abort();
+      setSearching(false);
+      setPage(pageFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', navigate);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener('hashchange', navigate);
+    };
+  }, []);
+
+  function toggleFavorite(id: number) {
+    const next = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id];
+    setFavorites(next);
+    try {
+      localStorage.setItem(FAVORITES, JSON.stringify(next));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
+
+  function edit(nextWords: WordOption[], text: string) {
+    setError('');
+    setResult(null);
+    setWords(nextWords);
+    setFreeText(text);
+  }
+
+  function toggleWord(word: WordOption) {
+    edit(words.includes(word) ? words.filter(item => item !== word) : [...words, word], freeText);
+  }
+
+  function shuffle() {
+    edit(CATEGORY_SECTIONS.map(section => {
+      const choices = WORD_OPTIONS.filter(word => word.category === section.key && !words.includes(word));
+      const options = choices.length ? choices : WORD_OPTIONS.filter(word => word.category === section.key);
+      return options[Math.floor(Math.random() * options.length)];
+    }), freeText);
+  }
+
+  function showResults(data: SearchResponse) {
+    setSearching(false);
+    if (!data.hits.length) {
+      setError('一致する銘柄がありません。味わいや料理の名前を変えてお試しください。');
       return;
     }
-    const timer = window.setInterval(() => {
-      setLoadingStep((prev) => (prev + 1) % LOADING_MESSAGES.length);
-    }, 2200);
-    return () => window.clearInterval(timer);
-  }, [isSearching]);
+    setResult(data);
+    location.hash = 'results';
+  }
 
-  const spawnRipple = (color: string) => {
-    const id = ++rippleSeqRef.current;
-    setRipples((prev) => [...prev.slice(-4), { id, color }]);
-    window.setTimeout(() => {
-      setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 1500);
-  };
+  function useProfiles() {
+    request.current?.abort();
+    showResults(matchProfiles(sakes, words, note));
+  }
 
-  const toggleWord = (option: WordOption) => {
-    if (isSearching) return;
-    setErrorMsg(null);
-    setSelectedIds((prev) => {
-      const exists = prev.includes(option.id);
-      if (!exists) {
-        spawnRipple(option.dropColor);
-        return [...prev, option.id];
-      }
-      return prev.filter((item) => item !== option.id);
-    });
-  };
-
-  const handleReset = () => {
-    if (isSearching) return;
-    setSelectedIds([]);
-    setFreeText('');
-    setErrorMsg(null);
-  };
-
-  const handleSearch = async () => {
-    if (!hasAnyInput || isSearching) return;
-    setErrorMsg(null);
-    setIsSearching(true);
-
-    const scenes = selectedWords.filter((w) => w.category === 'scene').map((w) => w.value);
-    const tasteDirections = selectedWords
-      .filter((w) => w.category === 'taste')
-      .map((w) => w.value);
-    const textures = selectedWords.filter((w) => w.category === 'texture').map((w) => w.value);
-
-    try {
-      const response = await fetch('/api/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scenes,
-          taste_directions: tasteDirections,
-          textures,
-          free_text: freeText.trim(),
-          top_k: 3,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || '検索に失敗しました。もう一度お試しください。');
-      }
-      setResult(data as SearchResponse);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : '通信エラーが発生しました。少し待ってから再度お試しください。',
-      );
-    } finally {
-      setIsSearching(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (searching) return;
+    if (!words.length && !note) {
+      setError('条件を1つ選ぶか、ひとことを入力してください。');
+      return;
     }
-  };
-
-  if (result) {
-    const summary = [
-      ...selectedWords.map((w) => w.label),
-      ...(hasFreeText ? [`「${freeText.trim()}」`] : []),
-    ];
-    return (
-      <TastingResults
-        result={result}
-        selectedSummary={summary}
-        onBackToCompose={() => setResult(null)}
-      />
-    );
+    setError('');
+    setSearching(true);
+    const controller = new AbortController();
+    request.current = controller;
+    const timer = window.setTimeout(() => {
+      if (!controller.signal.aborted && request.current === controller) useProfiles();
+    }, 25000);
+    try {
+      const data = await searchApi(words, note, controller.signal);
+      if (!controller.signal.aborted) showResults(data);
+    } catch {
+      if (!controller.signal.aborted) useProfiles();
+    } finally {
+      window.clearTimeout(timer);
+      if (request.current === controller) request.current = null;
+    }
   }
 
   return (
-    <div className="page-shell has-mobile-bar">
-      <header className="site-header">
-        <div className="brand-lockup">
-          <span className="brand-mark">SHIZUKU</span>
-          <span className="brand-sub">日本酒を、気分で探す</span>
-        </div>
-
-        <div className="header-right">
-          <span className="archive-count">72銘柄</span>
-          {hasAnyInput && !isSearching && (
-            <button type="button" className="text-btn" onClick={handleReset}>
-              <RotateCcw size={13} strokeWidth={1.6} />
-              <span>リセット</span>
-            </button>
-          )}
+    <>
+      <header className="masthead">
+        <div className="wrap header-row">
+          <a href="#search" className="brand" aria-label="SHIZUKU ホーム">
+            <img src="/shizuku.svg" width="35" height="39" alt="" />SHIZUKU
+          </a>
+          <nav aria-label="メインメニュー">
+            {pages.map(({ key, icon: Icon, label }) => (
+              <a key={key} href={'#' + key} aria-current={activeTab === key ? 'page' : undefined}>
+                <Icon />{label}
+                {key === 'favorites' && favorites.length > 0 && <span>{favorites.length}</span>}
+              </a>
+            ))}
+          </nav>
         </div>
       </header>
-
-      <main className="compose-grid">
-        {/* デスクトップでは左カラム、スマホでは最上部にコンパクト表示 */}
-        <section
-          className={`vessel-column ${isSearching ? 'is-mobile-active' : ''}`}
-          aria-label="選択状況"
-        >
-          <SakeVessel
-            selectedWords={selectedWords}
-            hasFreeText={hasFreeText}
-            ripples={ripples}
-            isSearching={isSearching}
-            loadingMessage={LOADING_MESSAGES[loadingStep]}
-          />
-
-          <div className="mobile-hero-copy">
-            <h1 className="compose-heading">今日、どんな一杯にする？</h1>
-            <p className="compose-lead">
-              当てはまるものを選ぶと、合いそうな日本酒を3本提案します。
-            </p>
-          </div>
-
-          <div className="vessel-action-wrap desktop-only-action">
-            <button
-              type="button"
-              className="brew-button"
-              onClick={handleSearch}
-              disabled={!hasAnyInput || isSearching}
-            >
-              <span>{isSearching ? '探しています…' : '3銘柄を探す'}</span>
-              {!isSearching && hasAnyInput && <ArrowRight size={15} strokeWidth={1.8} />}
-            </button>
-
-            {errorMsg && <p className="inline-error">{errorMsg}</p>}
-          </div>
-        </section>
-
-        {/* 選択パネル */}
-        <section className="words-column" aria-label="条件を選ぶ">
-          <div className="compose-intro desktop-only-intro">
-            <h1 className="compose-heading">今日、どんな一杯にする？</h1>
-            <p className="compose-lead">
-              当てはまるものをいくつか選ぶと、合いそうな日本酒を3本提案します。
-            </p>
-          </div>
-
-          {CATEGORY_SECTIONS.map((section) => {
-            const options = WORD_OPTIONS.filter((w) => w.category === section.key);
-            return (
-              <div key={section.key} className="word-section">
-                <div className="word-section-head">
-                  <span className="section-num">{section.num}</span>
-                  <h2 className="section-title">{section.title}</h2>
-                </div>
-
-                <div className="word-ledger">
-                  {options.map((option) => {
-                    const isSelected = selectedIds.includes(option.id);
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className={`tanzaku-btn ${isSelected ? 'is-selected' : ''}`}
-                        onClick={() => toggleWord(option)}
-                        disabled={isSearching}
-                        aria-pressed={isSelected}
-                      >
-                        <span
-                          className="tanzaku-drop"
-                          style={{ background: option.dropColor }}
-                        />
-                        <span>{option.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+      {storageError && <p className="error" role="alert">お気に入りは、この画面を開いている間だけ有効です。</p>}
+      <main>
+        {view === 'search' ? (
+          <>
+            <div className="hero">
+              <div className="wrap">
+                <div className="eyebrow">日本酒の感覚検索</div>
+                <h1>今夜、どんな一杯にする？</h1>
+                <p>気分や味わいを選ぶと、<wbr />{sakes.length}銘柄からおすすめの<wbr />3本を提案します。</p>
               </div>
-            );
-          })}
-
-          <div className="word-section is-last">
-            <div className="word-section-head">
-              <span className="section-num">04</span>
-              <h2 className="section-title">ひとこと（任意）</h2>
             </div>
-
-            <textarea
-              className="note-textarea"
-              value={freeText}
-              onChange={(e) => {
-                setErrorMsg(null);
-                setFreeText(e.target.value);
-              }}
-              disabled={isSearching}
-              placeholder="例：雨の夜にちびちび飲みたい、焼き鳥の塩に合うやつ"
-              rows={2}
-            />
-
-            <div className="hint-row">
-              {FREE_TEXT_HINTS.map((hint) => (
-                <button
-                  key={hint}
-                  type="button"
-                  className="hint-chip"
-                  disabled={isSearching}
-                  onClick={() => {
-                    setFreeText(hint);
-                    spawnRipple('#C48E4D');
-                  }}
-                >
-                  ＋ {hint}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {errorMsg && <p className="inline-error mobile-only-error">{errorMsg}</p>}
-        </section>
+            <form className="wrap compose" onSubmit={submit}>
+              <div className="conditions">
+                {CATEGORY_SECTIONS.map((section, index) => (
+                  <section key={section.key} aria-labelledby={section.key}>
+                    <h2 id={section.key}>
+                      <span className="number">0{index + 1}</span>{section.title}
+                      <small>複数選択可</small>
+                    </h2>
+                    <div className="choices">
+                      {WORD_OPTIONS.filter(w => w.category === section.key).map((word, col) => {
+                        const selected = words.includes(word);
+                        return (
+                          <button key={word.id} type="button" aria-label={word.label} aria-pressed={selected}
+                            onClick={() => toggleWord(word)} disabled={searching}>
+                            <span className="art" aria-hidden="true"
+                              style={{ backgroundPosition: `${col * 25}% ${index * 50}%` }} />
+                            <span className="word-label">
+                              {word.label.slice(0, word.breakAt)}
+                              {word.breakAt && <span>{word.label.slice(word.breakAt)}</span>}
+                            </span>
+                            {selected && <Check className="tick" strokeWidth={3} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+                <section>
+                  <h2>
+                    <span className="number">04</span><label htmlFor="note">ひとこと</label><small>任意</small>
+                  </h2>
+                  <textarea id="note" value={freeText} disabled={searching} rows={2} maxLength={300}
+                    onChange={event => edit(words, event.target.value)}
+                    placeholder="例：焼き魚に合う、すっきりしたお酒が飲みたい" />
+                  <div className="examples">
+                    {examples.map(example => (
+                      <button type="button" key={example}
+                        disabled={searching || note.includes(example) || note.length + example.length + 1 > 300}
+                        onClick={() => edit(words, [note, example].filter(Boolean).join('、'))}>
+                        ＋ {example}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                {result && <a className="previous" href="#results">前の検索結果を見る<ArrowRight /></a>}
+              </div>
+              <SakeVessel words={words} note={note} searching={searching} error={error}
+                onRemove={word => word ? toggleWord(word) : edit(words, '')}
+                onReset={() => edit([], '')} onShuffle={shuffle} onLocal={useProfiles} />
+            </form>
+          </>
+        ) : (
+          <TastingResults key={view} result={view === 'results' ? result : null}
+            favoritesOnly={view === 'favorites'} sakes={sakes}
+            selectedSummary={[...words.map(w => w.label), note].filter(Boolean)}
+            favorites={favorites} onFavorite={toggleFavorite} />
+        )}
       </main>
-
-      {/* スマホ用ボトム固定検索バー */}
-      <div className="mobile-action-bar">
-        <div className="mobile-bar-status">
-          {isSearching ? (
-            <span>{LOADING_MESSAGES[loadingStep]}</span>
-          ) : totalSelected > 0 ? (
-            <span>{totalSelected}件 選択中</span>
-          ) : (
-            <span>1つ以上選択</span>
-          )}
-        </div>
-        <button
-          type="button"
-          className="brew-button mobile-brew-btn"
-          onClick={handleSearch}
-          disabled={!hasAnyInput || isSearching}
-        >
-          <span>{isSearching ? '検索中…' : '3銘柄を探す'}</span>
-          {!isSearching && hasAnyInput && <ArrowRight size={15} strokeWidth={1.8} />}
-        </button>
-      </div>
-    </div>
+      <footer className="wrap">
+        <span>日本酒データ提供　<a href="https://sakenowa.com/" target="_blank" rel="noreferrer">さけのわ</a></span>
+        <span>お酒は20歳になってから。</span>
+      </footer>
+    </>
   );
-};
+}

@@ -8,7 +8,7 @@ interface FlavorRadarProps {
 
 export const FlavorRadar: React.FC<FlavorRadarProps> = ({
   chart,
-  accentColor = '#7E8CE0',
+  accentColor = '#245683',
 }) => {
   const size = 240;
   const cx = size / 2;
@@ -26,7 +26,7 @@ export const FlavorRadar: React.FC<FlavorRadarProps> = ({
 
   const dataPoints = FLAVOR_AXES.map((axis, idx) => {
     const raw = Number(chart[axis.key] ?? 0);
-    const clamped = Math.max(0.08, Math.min(1, raw));
+    const clamped = Math.max(0, Math.min(1, raw));
     return getPoint(idx, clamped);
   });
 
@@ -42,7 +42,8 @@ export const FlavorRadar: React.FC<FlavorRadarProps> = ({
 
   return (
     <div className="radar-wrap">
-      <svg viewBox={`0 0 ${size} ${size}`} className="radar-svg" role="img" aria-label="フレーバー6軸チャート">
+      <svg viewBox={`0 0 ${size} ${size}`} className="radar-svg" role="img"
+        aria-label={FLAVOR_AXES.map(axis => axis.label + Math.round(chart[axis.key] * 100)).join('、')}>
         <defs>
           <radialGradient id="radarFillGrad" cx="50%" cy="50%" r="60%">
             <stop offset="0%" stopColor={accentColor} stopOpacity="0.34" />

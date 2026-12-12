@@ -3,12 +3,11 @@ export type CategoryKey = 'scene' | 'taste' | 'texture';
 export interface WordOption {
   id: string;
   label: string;
+  breakAt?: number;
   value: string;
   category: CategoryKey;
-  /** 日本の伝統色ベースの水面アクセント色 */
-  dropColor: string;
-  /** 補助の滲み色 */
-  tintColor: string;
+  axis: keyof FlavorChart;
+  keywords: string[];
 }
 
 export interface FlavorChart {
@@ -52,6 +51,7 @@ export interface SearchHit {
 export interface SearchResponse {
   ideal_profile: string;
   hits: SearchHit[];
+  local?: boolean;
 }
 
 export const FLAVOR_AXES: Array<{ key: keyof FlavorChart; label: string; color: string }> = [
@@ -63,140 +63,72 @@ export const FLAVOR_AXES: Array<{ key: keyof FlavorChart; label: string; color: 
   { key: 'f6', label: '軽快', color: '#6BAFA0' },   // 青磁
 ];
 
-export const CATEGORY_SECTIONS: Array<{
-  key: CategoryKey;
-  num: string;
-  title: string;
-}> = [
-  { key: 'scene', num: '01', title: 'シーン・気分' },
-  { key: 'taste', num: '02', title: '味わい' },
-  { key: 'texture', num: '03', title: '余韻・質感' },
-];
+export const CATEGORY_SECTIONS = [
+  { key: 'scene', title: 'シーン・気分' },
+  { key: 'taste', title: '味わい' },
+  { key: 'texture', title: '余韻・質感' },
+] as const;
 
+// Each choice has a full prompt for the API and flavor/keyword cues for local matching.
 export const WORD_OPTIONS: WordOption[] = [
-  // 01 気分・シーン
   {
-    id: 'scene-quiet',
-    label: 'ひとりで静かに',
-    value: 'ひとりで静かに',
-    category: 'scene',
-    dropColor: '#4E6385', // 勝色・薄藍
-    tintColor: '#A9B9D4',
+    id: 'scene-quiet', category: 'scene', label: 'ひとりで静かに', breakAt: 4, value: 'ひとりで静かに',
+    axis: 'f4', keywords: ['ひとり', '一人', '静か', '晩酌'],
   },
   {
-    id: 'scene-fun',
-    label: '誰かと楽しく',
-    value: '誰かと楽しく',
-    category: 'scene',
-    dropColor: '#D67C65', // 甚三紅
-    tintColor: '#F1C5B0',
+    id: 'scene-fun', category: 'scene', label: '誰かと楽しく', breakAt: 3, value: '誰かと楽しく',
+    axis: 'f1', keywords: ['乾杯', '友人', '仲間', '会話'],
   },
   {
-    id: 'scene-meal',
-    label: '食事に合わせたい',
-    value: '食事に合わせたい',
-    category: 'scene',
-    dropColor: '#6D9978', // 若竹
-    tintColor: '#C4DEC9',
+    id: 'scene-meal', category: 'scene', label: '食事と一緒に', breakAt: 3, value: '食事に合わせたい',
+    axis: 'f5', keywords: ['食中酒', '料理', '食卓', '食事'],
   },
   {
-    id: 'scene-reward',
-    label: 'ちょっとご褒美',
-    value: 'ちょっとご褒美',
-    category: 'scene',
-    dropColor: '#A66F9A', // 古代紫
-    tintColor: '#DFC1D8',
+    id: 'scene-reward', category: 'scene', label: '自分にご褒美', breakAt: 3, value: 'ちょっとご褒美',
+    axis: 'f2', keywords: ['ご褒美', '特別', '贅沢', '祝い', 'ゆっくり'],
   },
   {
-    id: 'scene-refresh',
-    label: 'リフレッシュ',
-    value: 'リフレッシュ',
-    category: 'scene',
-    dropColor: '#569EA3', // 浅葱
-    tintColor: '#B8DCE0',
-  },
-
-  // 02 味の方向性
-  {
-    id: 'taste-fruity',
-    label: 'フルーティー・華やか',
-    value: 'フルーティー・華やか',
-    category: 'taste',
-    dropColor: '#D47B96', // 紅梅
-    tintColor: '#F3CBD7',
+    id: 'scene-refresh', category: 'scene', label: '気分転換', value: 'リフレッシュ',
+    axis: 'f6', keywords: ['爽快', '爽やか', 'さわやか', '気分転換', '切り替え'],
   },
   {
-    id: 'taste-dry',
-    label: 'スッキリ・辛口',
-    value: 'スッキリ・辛口',
-    category: 'taste',
-    dropColor: '#5587A8', // 縹
-    tintColor: '#BDD7E8',
+    id: 'taste-fruity', category: 'taste', label: '果実感', value: 'フルーティー・華やか',
+    axis: 'f1', keywords: ['フルーティ', '果実', '華やか', 'リンゴ', 'メロン', '果物'],
   },
   {
-    id: 'taste-rich',
-    label: 'どっしり・旨味',
-    value: 'どっしり・旨味',
-    category: 'taste',
-    dropColor: '#C48E4D', // 朽葉・琥珀
-    tintColor: '#E9CFA9',
+    id: 'taste-dry', category: 'taste', label: 'すっきり辛口', breakAt: 4, value: 'スッキリ・辛口',
+    axis: 'f5', keywords: ['辛口', 'すっきり', 'スッキリ', 'ドライ', '辛め'],
   },
   {
-    id: 'taste-mellow',
-    label: 'まろやか・甘め',
-    value: 'まろやか・甘め',
-    category: 'taste',
-    dropColor: '#D9A76C', // 杏
-    tintColor: '#F3DFC1',
+    id: 'taste-rich', category: 'taste', label: '濃厚な旨み', breakAt: 3, value: 'どっしり・旨味',
+    axis: 'f3', keywords: ['旨味', '旨み', '濃厚', 'どっしり'],
   },
   {
-    id: 'taste-light',
-    label: '軽快・飲みやすい',
-    value: '軽快・飲みやすい',
-    category: 'taste',
-    dropColor: '#69AD9A', // 青磁
-    tintColor: '#C2E3D9',
-  },
-
-  // 03 余韻・質感
-  {
-    id: 'texture-crisp',
-    label: 'キレがある',
-    value: 'キレがある',
-    category: 'texture',
-    dropColor: '#487699', // 藍鼠
-    tintColor: '#B5CDE0',
+    id: 'taste-mellow', category: 'taste', label: 'まろやか甘口', breakAt: 4, value: 'まろやか・甘め',
+    axis: 'f2', keywords: ['甘味', '甘み', '甘い', '甘さ', 'まろやか', '甘口'],
   },
   {
-    id: 'texture-long',
-    label: '余韻が長い',
-    value: '余韻が長い',
-    category: 'texture',
-    dropColor: '#7A6B9C', // 藤紫
-    tintColor: '#CEC5E2',
+    id: 'taste-light', category: 'taste', label: '軽やか', value: '軽快・飲みやすい',
+    axis: 'f6', keywords: ['軽快', '軽やか', 'さらり', '軽い'],
   },
   {
-    id: 'texture-transparent',
-    label: '透明感ある',
-    value: '透明感ある',
-    category: 'texture',
-    dropColor: '#6BA8C4', // 水浅葱
-    tintColor: '#C7E2EE',
+    id: 'texture-crisp', category: 'texture', label: 'キレがいい', breakAt: 3, value: 'キレがある',
+    axis: 'f5', keywords: ['キレ', 'きれ', 'キリッ'],
   },
   {
-    id: 'texture-fresh',
-    label: 'フレッシュ・微発泡感',
-    value: 'フレッシュ・微発泡感',
-    category: 'texture',
-    dropColor: '#5FA887', // 翡翠
-    tintColor: '#BFE2D1',
+    id: 'texture-long', category: 'texture', label: '余韻が長い', breakAt: 3, value: '余韻が長い',
+    axis: 'f3', keywords: ['長い余韻', '余韻が長', '長く', '余韻が続'],
   },
   {
-    id: 'texture-gentle',
-    label: 'おだやか',
-    value: 'おだやか',
-    category: 'texture',
-    dropColor: '#B5A178', // 利休白茶
-    tintColor: '#E3D9C3',
+    id: 'texture-transparent', category: 'texture', label: '透明感', value: '透明感がある',
+    axis: 'f6', keywords: ['透明感', '澄んだ', '清らか'],
+  },
+  {
+    id: 'texture-fresh', category: 'texture', label: '微発泡', value: 'フレッシュ・微発泡感',
+    axis: 'f1', keywords: ['ガス', '発泡', '泡', '炭酸', 'シュワ'],
+  },
+  {
+    id: 'texture-gentle', category: 'texture', label: 'おだやか', value: 'おだやか',
+    axis: 'f4', keywords: ['穏やか', '柔らか', 'やさしい', 'おだやか'],
   },
 ];
